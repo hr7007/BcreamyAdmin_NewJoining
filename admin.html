@@ -149,6 +149,16 @@
 
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbzOyCChy-cmc7qPyJ6aLLTJRbMNGtEL0n7wVGdhqa71Tlpcapn2Zz51uix9eauj93v4/exec';
+
+if(location.protocol === 'file:'){
+  document.body.innerHTML = `<div style="max-width:480px;margin:15vh auto;padding:0 24px;font-family:sans-serif;text-align:center;color:#fff;">
+    <h2 style="font-family:'Poppins',sans-serif;">This page needs to be hosted online</h2>
+    <p style="color:#9c9088;">You opened this file directly from your computer (the address bar shows <code>file://...</code>). Browsers block that from talking to Google, so nothing here will work this way.</p>
+    <p style="color:#9c9088;">Upload this file to your GitHub Pages repo and open it via the <code>https://...github.io/...</code> link instead.</p>
+  </div>`;
+  throw new Error('Blocked: page opened via file:// instead of being hosted online.');
+}
+
 let adminPin = sessionStorage.getItem('bcreamy_admin_pin') || '';
 let fieldsCache = [];
 let employeesCache = [];
@@ -177,17 +187,23 @@ async function apiPost(action, data){
 }
 
 async function doLogin(){
-  const pin = document.getElementById('pinInput').value;
+  const pin = document.getElementById('pinInput').value.trim();
   const res = await apiGet({action:'adminLogin', pin});
+  console.log('adminLogin response:', res);
   if(res.ok && res.valid){
     adminPin = pin; sessionStorage.setItem('bcreamy_admin_pin', pin);
     document.getElementById('loginScreen').style.display='none';
     document.getElementById('mainScreen').style.display='block';
     loadFields();
+  } else if(!res.ok){
+    // A real server-side error (bad SPREADSHEET_ID, missing sheet, etc.) —
+    // not a wrong PIN. Show it instead of masking it as "Incorrect PIN".
+    document.getElementById('loginError').textContent = 'Error: ' + (res.error || 'Could not reach the server — check API_URL and your deployment.');
   } else {
     document.getElementById('loginError').textContent = 'Incorrect PIN.';
   }
 }
+document.getElementById('pinInput').addEventListener('keydown', e => { if(e.key === 'Enter') doLogin(); });
 function logout(){ sessionStorage.removeItem('bcreamy_admin_pin'); location.reload(); }
 if(adminPin){
   document.getElementById('loginScreen').style.display='none';
